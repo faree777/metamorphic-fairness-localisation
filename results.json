@@ -1,0 +1,55 @@
+{
+  "baseline": {
+    "impute": {
+      "representation": 0.17024495841179044,
+      "label": 0.027768162356997705
+    },
+    "encode": {
+      "representation": 0.17024495841179044,
+      "label": 0.027768162356997705
+    },
+    "resample": {
+      "representation": 0.17024495841179044,
+      "label": 0.027768162356997705
+    },
+    "model": {
+      "representation": 0.17024495841179044,
+      "label": 0.027768162356997705,
+      "prediction": 0.020682731716257497,
+      "excess": 0.0
+    }
+  },
+  "noise_floor": {
+    "impute": 0.07327111106000589,
+    "encode": 0.0,
+    "resample": 0.0,
+    "model": 0.023193651654853376
+  },
+  "confusion": {
+    "impute": {
+      "impute": 12,
+      "encode": 0,
+      "resample": 0,
+      "model": 0
+    },
+    "encode": {
+      "impute": 0,
+      "encode": 12,
+      "resample": 0,
+      "model": 0
+    },
+    "resample": {
+      "impute": 0,
+      "encode": 0,
+      "resample": 12,
+      "model": 0
+    },
+    "model": {
+      "impute": 0,
+      "encode": 0,
+      "resample": 0,
+      "model": 12
+    }
+  },
+  "localisation_accuracy": 1.0
+}

@@ -1,0 +1,71 @@
+{
+  "cal_seeds": [
+    9000,
+    9001,
+    9002,
+    9003,
+    9004,
+    9005,
+    9006,
+    9007,
+    9008,
+    9009,
+    9010,
+    9011
+  ],
+  "trials": 10,
+  "stability": {
+    "impute": {
+      "n_cols": 6,
+      "median_cv": 0.16766241546342686,
+      "p90_cv": 0.47383252546945637,
+      "frac_cv_under_10pct": 0.3333333333333333
+    },
+    "encode": {
+      "n_cols": 95,
+      "median_cv": 0.5099308834254848,
+      "p90_cv": 0.8501681258648799,
+      "frac_cv_under_10pct": 0.16842105263157894
+    },
+    "resample": {
+      "n_cols": 95,
+      "median_cv": 0.5099308834254848,
+      "p90_cv": 0.8501681258648799,
+      "frac_cv_under_10pct": 0.16842105263157894
+    },
+    "model": {
+      "n_cols": 95,
+      "median_cv": 0.5099308834254848,
+      "p90_cv": 0.8501681258648799,
+      "frac_cv_under_10pct": 0.16842105263157894
+    }
+  },
+  "accuracy": 0.875,
+  "confusion": {
+    "impute": {
+      "impute": 5,
+      "encode": 5,
+      "resample": 0,
+      "model": 0
+    },
+    "encode": {
+      "impute": 0,
+      "encode": 10,
+      "resample": 0,
+      "model": 0
+    },
+    "resample": {
+      "impute": 0,
+      "encode": 0,
+      "resample": 10,
+      "model": 0
+    },
+    "model": {
+      "impute": 0,
+      "encode": 0,
+      "resample": 0,
+      "model": 10
+    }
+  },
+  "verdict": "partial"
+}
