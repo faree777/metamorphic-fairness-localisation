@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which Stage Introduced the Bias? · Research Projects</title>
+<meta name="description" content="Research project: Which Stage Introduced the Bias?">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body style="--accent:var(--ink-e)">
+<div class="topbar"><div class="topbar-inner">
+  <a class="back" href="../">← All projects</a>
+  <nav></nav>
+</div></div>
+<div class="container hero">
+  <h1>Which Stage Introduced the Bias?</h1>
+  <p class="lede">Metamorphic fault localisation for fairness bugs in machine learning pipelines.</p>
+  
+  <div class="downloads"><a class="dl-btn" href="report.pdf">Full report (PDF)</a><a class="dl-btn" href="architecture.pdf">Architecture diagram (PDF)</a><a class="dl-btn" href="README.md">Raw README (Markdown)</a></div>
+</div><div class="container content"><p>Fairness testing reports <strong>that</strong> a pipeline is biased. It does not report <strong>which stage</strong> made it so, and a production pipeline has many stages. This builds the localisation step, then asks the question that decides whether it can ever be deployed: can the paired clean run it depends on be removed?</p>
+<p><img src="architecture.png" alt="Architecture diagram" loading="lazy"></p>
+<h3 id="method">Method</h3>
+<p>A four-stage pipeline, <code>impute → encode → resample → model</code>, with a known fairness bug injected into exactly one stage. Because the injection is controlled, there is <strong>ground truth</strong> for which stage is guilty, so localisation accuracy is measurable rather than merely plausible. Metamorphic relations are applied to the intermediate representation after each stage, and blame is attributed to the stage where the violation jumps.</p>
+<p>The injected bugs are realistic rather than strawmen: group-conditional mean imputation, a feature-engineering term that leaks the sensitive attribute, class balancing that drops positives from one group, and an unregularised model left to overfit leaked structure.</p>
+<h3 id="what-it-found">What it found</h3>
+<p><strong>Localisation works on three stages of four: 0.750 accuracy, 36 of 48</strong>, against a paired clean run of the same pipeline. Encoding, resampling and model bugs are named correctly every time; the same holds on UCI Adult.</p>
+<p><strong>The imputation bug is never localised, and that is the interesting part.</strong> It fills missing values from a group-conditional mean that shifts group 1 <em>against</em> the real group gap, so the measured separation goes <strong>down</strong> rather than up and no stage clears its noise floor. The localiser answers "not localised" instead of guessing — a metamorphic relation built on the size of a group difference is structurally blind to a bug that shrinks it.</p>
+<p><strong>The paired run is the problem, and three attempts to remove it failed.</strong> A deployed auditor cannot re-execute a clean copy of the pipeline on every audit. Three baseline-free localisers all landed at chance:</p>
+<div class="table-wrap"><table><thead><tr><th>attempt</th><th>accuracy</th><th>chance</th></tr></thead><tbody><tr><td>1</td><td>0.275</td><td>0.250</td></tr><tr><td>2</td><td>0.275</td><td>0.250</td></tr><tr><td>3</td><td>0.250</td><td>0.250</td></tr></tbody></table></div>
+<p><strong>The fourth works, and it inverts the diagnosis.</strong> Taking the per-column reference from <strong>history</strong>, each column's mean and standard deviation of group separation over twelve earlier clean runs, reaches <strong>0.875</strong> with no re-execution at audit time. The entire residual is a single <code>impute</code>/<code>encode</code> confusion.</p>
+<p>The interesting part is that this reference is <strong>noisy</strong>: its median coefficient of variation is above 0.5, and it works anyway. So the first three attempts did not fail for want of a <em>stable</em> reference, they failed for want of <em>any</em> reference. That is a cheaper requirement than it looked, and it is the finding that makes the method deployable.</p>
+<p><img src="figure_localisation.png" alt="Localisation accuracy by method" loading="lazy"></p>
+<h3 id="a-companion-result-repairs-do-not-survive-maintenance">A companion result: repairs do not survive maintenance</h3>
+<p>A fairness repair is fitted once and then the model goes through routine maintenance, which nobody re-audits. On UCI Adult, the repair takes the demographic-parity gap from <strong>0.1784 to 0.0079</strong>. Then:</p>
+<div class="table-wrap"><table><thead><tr><th>operation</th><th>accuracy</th><th>DP gap</th><th>repair lost?</th></tr></thead><tbody><tr><td>fine-tune on new data</td><td>0.8372</td><td><strong>0.1704</strong></td><td><strong>yes</strong></td></tr><tr><td>quantise 8-bit</td><td>0.7677</td><td>0.0082</td><td>no</td></tr><tr><td>quantise 4-bit</td><td>0.7663</td><td>0.0073</td><td>no</td></tr><tr><td>prune 30%</td><td>0.7667</td><td>0.0061</td><td>no</td></tr><tr><td>prune 50%</td><td>0.7649</td><td>0.0047</td><td>no</td></tr><tr><td>retrain on refresh</td><td>0.8478</td><td><strong>0.2030</strong></td><td><strong>yes</strong></td></tr></tbody></table></div>
+<p><strong>Two of six routine operations destroy the repair</strong>, the worst taking the gap from 0.0079 to 0.2030, a <strong>25.7×</strong> regression that lands past the unrepaired model. The split is clean and not obvious: the gradient-based operations break it and the compression operations do not. That makes fairness regression a testable property in CI rather than a one-off audit.</p>
+<h3 id="scope">Scope</h3>
+<div class="table-wrap"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td><strong>pipeline</strong></td><td>four stages, logistic classifier</td></tr><tr><td><strong>data</strong></td><td>synthetic for ground-truth bug injection, <strong>UCI Adult</strong> (48,842 rows) for the real-data arm</td></tr><tr><td><strong>bugs</strong></td><td>one injected at a time</td></tr><tr><td><strong>replication</strong></td><td>10 paired trials per stage, 12 calibration runs for the history arm</td></tr><tr><td><strong>shows</strong></td><td>stage attribution works, and the paired-run requirement is largely removable</td></tr><tr><td><strong>does not show</strong></td><td>multiple simultaneous bugs, or transfer across pipeline <em>versions</em> rather than seeds</td></tr></tbody></table></div>
+<h3 id="running-it">Running it</h3>
+<pre><code>pip install -r requirements.txt
+python experiment.py              # synthetic, ground-truth bug injection
+python experiment_real.py         # UCI Adult, clean-run profile
+python experiment_regression.py   # does a repair survive maintenance
+python experiment_prior.py        # the reference from history</code></pre>
+<div class="table-wrap"><table><thead><tr><th>script</th><th>runtime</th><th>downloads</th><th>outputs</th></tr></thead><tbody><tr><td><code>experiment.py</code></td><td>~40 s</td><td>none</td><td><code>results.json</code>, <code>figure_localisation.png</code></td></tr><tr><td><code>experiment_real.py</code></td><td>~3 min</td><td>Adult, ~5 MB once</td><td><code>results_real.json</code>, <code>figure_real_localisation.png</code></td></tr><tr><td><code>experiment_regression.py</code></td><td>~3 min</td><td>cached</td><td><code>results_regression.json</code>, <code>figure_regression.png</code></td></tr><tr><td><code>experiment_prior.py</code></td><td>~6 min</td><td>cached</td><td><code>results_prior.json</code>, <code>figure_prior.png</code></td></tr></tbody></table></div>
+<p>CPU only. The synthetic arm needs no download, because ground-truth bug injection is what makes localisation measurable at all. The real-data arm exists to check that the conclusions survive a dataset nobody constructed for the purpose.</p>
+<h3 id="full-write-up">Full write-up</h3>
+<p>The complete report, with the metamorphic relations, all four baseline-free attempts and the per-column reference analysis, is in <strong><a href="report.pdf">report.pdf</a></strong>. The architecture diagram is also available as <a href="architecture.pdf">architecture.pdf</a>. The report’s closing section states the limitations of every result in full.</p><h2 id="result-figures">Result figures</h2><p>Plots produced by the experiment scripts in this folder, referenced from the full report.</p><div class="figs"><figure class="fig-card"><img src="figure_localisation.png" alt="Localisation" loading="lazy"><figcaption>Localisation</figcaption></figure><figure class="fig-card"><img src="figure_prior.png" alt="Prior" loading="lazy"><figcaption>Prior</figcaption></figure><figure class="fig-card"><img src="figure_real_localisation.png" alt="Real localisation" loading="lazy"><figcaption>Real localisation</figcaption></figure><figure class="fig-card"><img src="figure_regression.png" alt="Regression" loading="lazy"><figcaption>Regression</figcaption></figure></div></div><footer><div class="container">
+  Nine research projects &middot; built as static pages from each project's README.
+</div></footer>
+</body>
+</html>

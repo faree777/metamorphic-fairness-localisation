@@ -111,6 +111,25 @@ def localise_history(prof, stats):
     return scores
 
 
+def blamed_stage(scores, stages=STAGES):
+    """The stage the localiser actually blames, or None when it blames nothing.
+
+    `max(scores, key=scores.get)` returns the FIRST key on a tie, so a score
+    vector that is entirely zero -- the localiser saying "I see nothing" --
+    silently blames stages[0]. That inflated stages[0]'s confusion row with
+    hits it never earned, and read as perfect localisation.
+    """
+    top = max(scores.values())
+    if top <= 0:
+        return None            # nothing fired anywhere: this is not a blame
+    # A violation introduced at stage k propagates UNCHANGED to every later
+    # stage, so when several stages tie at the top the earliest of them is the
+    # one that introduced it. max() already did this, as an accident of dict
+    # ordering; it is stated here because it is a real rule, and because it
+    # must NOT be applied to an all-zero vector, which is the case above.
+    return next(s for s in stages if scores[s] == top)
+
+
 def main():
     print("=" * 78)
     print("Attempt 4: the per-column reference from HISTORY, not a paired run")
@@ -139,24 +158,25 @@ def main():
         print("         signal RELATIVE to this spread. See below.")
 
     print(f"\n[2/4] Auditing: {TRIALS} trials per guilty stage, no paired run ...")
-    conf = {g: {p: 0 for p in STAGES} for g in STAGES}
+    COLS = list(STAGES) + ["none"]
+    conf = {g: {p: 0 for p in COLS} for g in STAGES}
     correct = 0
     for guilty in STAGES:
         for t in range(TRIALS):
             prof = profile(guilty, 7000 + t)
             sc = localise_history(prof, stats)
-            pred = max(sc, key=sc.get)
-            conf[guilty][pred] += 1
+            pred = blamed_stage(sc)
+            conf[guilty][pred or "none"] += 1
             if pred == guilty:
                 correct += 1
     total = len(STAGES) * TRIALS
     acc = correct / total
 
     print("\n[3/4] Confusion matrix (rows = true stage, cols = predicted)")
-    print("      {:>10} ".format("") + "".join("{:>11}".format(p) for p in STAGES))
+    print("      {:>10} ".format("") + "".join("{:>11}".format(p) for p in COLS))
     for g in STAGES:
         print("      {:>10} ".format(g)
-              + "".join("{:>11d}".format(conf[g][p]) for p in STAGES))
+              + "".join("{:>11d}".format(conf[g][p]) for p in COLS))
     print(f"\n      accuracy {acc:.3f}   (chance {1/len(STAGES):.3f})")
 
     # One confusion is a very different finding from error spread evenly.
@@ -164,7 +184,7 @@ def main():
     print("")
     print("      per-stage recall:")
     for g in STAGES:
-        off = [(p, conf[g][p]) for p in STAGES if p != g and conf[g][p] > 0]
+        off = [(p, conf[g][p]) for p in COLS if p != g and conf[g][p] > 0]
         tail = ("  -> confused with "
                 + ", ".join(f"{p} ({n})" for p, n in off)) if off else ""
         print("        {:>10}  {:.2f}{}".format(g, per_stage[g], tail))

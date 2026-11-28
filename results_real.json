@@ -2,55 +2,63 @@
   "dataset": "UCI Adult (OpenML id=1590)",
   "confusion": {
     "impute": {
-      "impute": 10,
+      "impute": 0,
       "encode": 0,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 10
     },
     "encode": {
       "impute": 0,
       "encode": 10,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "resample": {
       "impute": 0,
       "encode": 0,
       "resample": 10,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "model": {
       "impute": 0,
       "encode": 0,
       "resample": 0,
-      "model": 10
+      "model": 10,
+      "none": 0
     }
   },
-  "localisation_accuracy": 1.0,
+  "localisation_accuracy": 0.75,
   "confusion_baseline_free": {
     "impute": {
       "impute": 0,
       "encode": 10,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "encode": {
       "impute": 0,
       "encode": 10,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "resample": {
       "impute": 0,
       "encode": 10,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "model": {
       "impute": 0,
       "encode": 9,
       "resample": 0,
-      "model": 1
+      "model": 1,
+      "none": 0
     }
   },
   "localisation_accuracy_baseline_free": 0.275,
@@ -59,25 +67,29 @@
       "impute": 0,
       "encode": 10,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "encode": {
       "impute": 0,
       "encode": 10,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "resample": {
       "impute": 0,
       "encode": 10,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "model": {
       "impute": 0,
       "encode": 10,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 0
     }
   },
   "localisation_accuracy_outlier": 0.25,

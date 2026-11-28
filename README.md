@@ -25,8 +25,16 @@ overfit leaked structure.
 
 ## What it found
 
-**Localisation works: 1.000 accuracy, 48 of 48**, against a paired clean run of
-the same pipeline.
+**Localisation works on three stages of four: 0.750 accuracy, 36 of 48**,
+against a paired clean run of the same pipeline. Encoding, resampling and model
+bugs are named correctly every time; the same holds on UCI Adult.
+
+**The imputation bug is never localised, and that is the interesting part.** It
+fills missing values from a group-conditional mean that shifts group 1
+*against* the real group gap, so the measured separation goes **down** rather
+than up and no stage clears its noise floor. The localiser answers "not
+localised" instead of guessing — a metamorphic relation built on the size of a
+group difference is structurally blind to a bug that shrinks it.
 
 **The paired run is the problem, and three attempts to remove it failed.** A
 deployed auditor cannot re-execute a clean copy of the pipeline on every audit.

@@ -46,25 +46,29 @@
       "impute": 5,
       "encode": 5,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "encode": {
       "impute": 0,
       "encode": 10,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "resample": {
       "impute": 0,
       "encode": 0,
       "resample": 10,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "model": {
       "impute": 0,
       "encode": 0,
       "resample": 0,
-      "model": 10
+      "model": 10,
+      "none": 0
     }
   },
   "verdict": "partial"

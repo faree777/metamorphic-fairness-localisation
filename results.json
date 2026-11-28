@@ -27,29 +27,33 @@
   },
   "confusion": {
     "impute": {
-      "impute": 12,
+      "impute": 0,
       "encode": 0,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 12
     },
     "encode": {
       "impute": 0,
       "encode": 12,
       "resample": 0,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "resample": {
       "impute": 0,
       "encode": 0,
       "resample": 12,
-      "model": 0
+      "model": 0,
+      "none": 0
     },
     "model": {
       "impute": 0,
       "encode": 0,
       "resample": 0,
-      "model": 12
+      "model": 12,
+      "none": 0
     }
   },
-  "localisation_accuracy": 1.0
+  "localisation_accuracy": 0.75
 }

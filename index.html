@@ -4,27 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Which Stage Introduced the Bias? · Research Projects</title>
-<meta name="description" content="Research project: Which Stage Introduced the Bias?">
-<link rel="stylesheet" href="../assets/style.css">
+<meta name="description" content="Metamorphic fault localisation for fairness bugs in machine learning pipelines.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/demo.css">
 </head>
 <body style="--accent:var(--ink-e)">
 <div class="topbar"><div class="topbar-inner">
   <a class="back" href="../">← All projects</a>
   <nav></nav>
 </div></div>
+
 <div class="container hero">
-  <p class="kicker">Project 05</p>
   <h1>Which Stage Introduced the Bias?</h1>
   <p class="lede">Metamorphic fault localisation for fairness bugs in machine learning pipelines.</p>
-  
   <div class="downloads"><a class="dl-btn" href="report.pdf">Full report (PDF)</a><a class="dl-btn" href="architecture.pdf">Architecture diagram (PDF)</a><a class="dl-btn" href="README.md">Raw README (Markdown)</a></div>
-</div><div class="container content"><p>Fairness testing reports <strong>that</strong> a pipeline is biased. It does not report <strong>which stage</strong> made it so, and a production pipeline has many stages. This builds the localisation step, then asks the question that decides whether it can ever be deployed: can the paired clean run it depends on be removed?</p>
+</div>
+
+<div class="container">
+  <div id="demo"><div class="boot"><span class="dot"></span><span>Starting
+    Python in your browser &hellip;</span></div></div>
+  <p class="demo-note">Everything above runs locally in this tab, on the
+    project's own <code>experiment.py</code> &mdash; no server, and nothing
+    precomputed. The first visit downloads a Python runtime, so give it a
+    moment.</p>
+
+  <details class="more">
+    <summary>Full write-up, result figures and method</summary>
+    <div class="container content"><p>Fairness testing reports <strong>that</strong> a pipeline is biased. It does not report <strong>which stage</strong> made it so, and a production pipeline has many stages. This builds the localisation step, then asks the question that decides whether it can ever be deployed: can the paired clean run it depends on be removed?</p>
 <p><img src="architecture.png" alt="Architecture diagram" loading="lazy"></p>
 <h3 id="method">Method</h3>
 <p>A four-stage pipeline, <code>impute → encode → resample → model</code>, with a known fairness bug injected into exactly one stage. Because the injection is controlled, there is <strong>ground truth</strong> for which stage is guilty, so localisation accuracy is measurable rather than merely plausible. Metamorphic relations are applied to the intermediate representation after each stage, and blame is attributed to the stage where the violation jumps.</p>
 <p>The injected bugs are realistic rather than strawmen: group-conditional mean imputation, a feature-engineering term that leaks the sensitive attribute, class balancing that drops positives from one group, and an unregularised model left to overfit leaked structure.</p>
 <h3 id="what-it-found">What it found</h3>
-<p><strong>Localisation works: 1.000 accuracy, 48 of 48</strong>, against a paired clean run of the same pipeline.</p>
+<p><strong>Localisation works on three stages of four: 0.750 accuracy, 36 of 48</strong>, against a paired clean run of the same pipeline. Encoding, resampling and model bugs are named correctly every time; the same holds on UCI Adult.</p>
+<p><strong>The imputation bug is never localised, and that is the interesting part.</strong> It fills missing values from a group-conditional mean that shifts group 1 <em>against</em> the real group gap, so the measured separation goes <strong>down</strong> rather than up and no stage clears its noise floor. The localiser answers "not localised" instead of guessing — a metamorphic relation built on the size of a group difference is structurally blind to a bug that shrinks it.</p>
 <p><strong>The paired run is the problem, and three attempts to remove it failed.</strong> A deployed auditor cannot re-execute a clean copy of the pipeline on every audit. Three baseline-free localisers all landed at chance:</p>
 <div class="table-wrap"><table><thead><tr><th>attempt</th><th>accuracy</th><th>chance</th></tr></thead><tbody><tr><td>1</td><td>0.275</td><td>0.250</td></tr><tr><td>2</td><td>0.275</td><td>0.250</td></tr><tr><td>3</td><td>0.250</td><td>0.250</td></tr></tbody></table></div>
 <p><strong>The fourth works, and it inverts the diagnosis.</strong> Taking the per-column reference from <strong>history</strong>, each column's mean and standard deviation of group separation over twelve earlier clean runs, reaches <strong>0.875</strong> with no re-execution at audit time. The entire residual is a single <code>impute</code>/<code>encode</code> confusion.</p>
@@ -45,8 +58,23 @@ python experiment_prior.py        # the reference from history</code></pre>
 <div class="table-wrap"><table><thead><tr><th>script</th><th>runtime</th><th>downloads</th><th>outputs</th></tr></thead><tbody><tr><td><code>experiment.py</code></td><td>~40 s</td><td>none</td><td><code>results.json</code>, <code>figure_localisation.png</code></td></tr><tr><td><code>experiment_real.py</code></td><td>~3 min</td><td>Adult, ~5 MB once</td><td><code>results_real.json</code>, <code>figure_real_localisation.png</code></td></tr><tr><td><code>experiment_regression.py</code></td><td>~3 min</td><td>cached</td><td><code>results_regression.json</code>, <code>figure_regression.png</code></td></tr><tr><td><code>experiment_prior.py</code></td><td>~6 min</td><td>cached</td><td><code>results_prior.json</code>, <code>figure_prior.png</code></td></tr></tbody></table></div>
 <p>CPU only. The synthetic arm needs no download, because ground-truth bug injection is what makes localisation measurable at all. The real-data arm exists to check that the conclusions survive a dataset nobody constructed for the purpose.</p>
 <h3 id="full-write-up">Full write-up</h3>
-<p>The complete report, with the metamorphic relations, all four baseline-free attempts and the per-column reference analysis, is in <strong><a href="report.pdf">report.pdf</a></strong>. The architecture diagram is also available as <a href="architecture.pdf">architecture.pdf</a>. The report’s closing section states the limitations of every result in full.</p><h2 id="result-figures">Result figures</h2><p>Plots produced by the experiment scripts in this folder, referenced from the full report.</p><div class="figs"><figure class="fig-card"><img src="figure_localisation.png" alt="Localisation" loading="lazy"><figcaption>Localisation</figcaption></figure><figure class="fig-card"><img src="figure_prior.png" alt="Prior" loading="lazy"><figcaption>Prior</figcaption></figure><figure class="fig-card"><img src="figure_real_localisation.png" alt="Real localisation" loading="lazy"><figcaption>Real localisation</figcaption></figure><figure class="fig-card"><img src="figure_regression.png" alt="Regression" loading="lazy"><figcaption>Regression</figcaption></figure></div></div><footer><div class="container">
+<p>The complete report, with the metamorphic relations, all four baseline-free attempts and the per-column reference analysis, is in <strong><a href="report.pdf">report.pdf</a></strong>. The architecture diagram is also available as <a href="architecture.pdf">architecture.pdf</a>. The report’s closing section states the limitations of every result in full.</p><h2 id="result-figures">Result figures</h2><p>Plots produced by the experiment scripts in this folder, referenced from the full report.</p><div class="figs"><figure class="fig-card"><img src="figure_localisation.png" alt="Localisation" loading="lazy"><figcaption>Localisation</figcaption></figure><figure class="fig-card"><img src="figure_prior.png" alt="Prior" loading="lazy"><figcaption>Prior</figcaption></figure><figure class="fig-card"><img src="figure_real_localisation.png" alt="Real localisation" loading="lazy"><figcaption>Real localisation</figcaption></figure><figure class="fig-card"><img src="figure_regression.png" alt="Regression" loading="lazy"><figcaption>Regression</figcaption></figure></div></div>
+  </details>
+</div>
+
+<footer><div class="container">
   Nine research projects &middot; built as static pages from each project's README.
 </div></footer>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.28.0/full/pyodide.js"></script>
+<script src="assets/demo.js"></script>
+<script>
+  startDemo({
+    target: "demo",
+    packages: ["numpy", "matplotlib", "scikit-learn"],
+    files: ["demo_kit.py", "demo_core.py", "experiment.py"],
+    binaries: []
+  });
+</script>
 </body>
 </html>

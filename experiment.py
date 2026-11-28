@@ -235,6 +235,25 @@ def localise(prof, base, noise=None):
     return scores
 
 
+def blamed_stage(scores, stages=STAGES):
+    """The stage the localiser actually blames, or None when it blames nothing.
+
+    `max(scores, key=scores.get)` returns the FIRST key on a tie, so a score
+    vector that is entirely zero -- the localiser saying "I see nothing" --
+    silently blames stages[0]. That inflated stages[0]'s confusion row with
+    hits it never earned, and read as perfect localisation.
+    """
+    top = max(scores.values())
+    if top <= 0:
+        return None            # nothing fired anywhere: this is not a blame
+    # A violation introduced at stage k propagates UNCHANGED to every later
+    # stage, so when several stages tie at the top the earliest of them is the
+    # one that introduced it. max() already did this, as an accident of dict
+    # ordering; it is stated here because it is a real rule, and because it
+    # must NOT be applied to an all-zero vector, which is the case above.
+    return next(s for s in stages if scores[s] == top)
+
+
 def main():
     print("=" * 76)
     print("Metamorphic Fault Localisation for Fairness Bugs")
@@ -257,22 +276,23 @@ def main():
 
     print("\n[2/3] Injecting one bug at a time and localising ...")
     TRIALS = 12
-    confusion = {g: {p: 0 for p in STAGES} for g in STAGES}
+    COLS = list(STAGES) + ["none"]
+    confusion = {g: {p: 0 for p in COLS} for g in STAGES}
     for guilty in STAGES:
         for k in range(TRIALS):
             sd = 1000 + k                       # same seed for both runs
             prof = profile(guilty, seed=sd)
             paired_base = profile(None, seed=sd)   # identical randomness, no bug
             scores = localise(prof, paired_base, noise)
-            pred = max(scores, key=scores.get)
-            confusion[guilty][pred] += 1
+            pred = blamed_stage(scores)
+            confusion[guilty][pred or "none"] += 1
 
     print("\n      Localisation confusion matrix (rows = true guilty stage)")
-    print("      {:>10} ".format("") + "".join("{:>11}".format(p) for p in STAGES))
+    print("      {:>10} ".format("") + "".join("{:>11}".format(p) for p in COLS))
     correct = 0
     for g in STAGES:
         row = "      {:>10} ".format(g)
-        for p in STAGES:
+        for p in COLS:
             row += "{:>11d}".format(confusion[g][p])
         correct += confusion[g][g]
         print(row)
@@ -285,19 +305,22 @@ def main():
         json.dump({"baseline": base, "noise_floor": noise, "confusion": confusion,
                    "localisation_accuracy": acc}, f, indent=2)
 
-    mat = np.array([[confusion[g][p] for p in STAGES] for g in STAGES], float)
+    # the "none" column is the localiser declining to blame anyone; it has to
+    # be shown, otherwise a silent tie-break reads as a correct localisation
+    mat = np.array([[confusion[g][p] for p in COLS] for g in STAGES], float)
     mat = mat / mat.sum(1, keepdims=True)
-    fig, ax = plt.subplots(figsize=(5.6, 4.6))
+    fig, ax = plt.subplots(figsize=(6.4, 4.6))
     im = ax.imshow(mat, cmap="Blues", vmin=0, vmax=1)
-    ax.set_xticks(range(len(STAGES)))
-    ax.set_xticklabels(STAGES, rotation=30)
+    ax.set_xticks(range(len(COLS)))
+    ax.set_xticklabels([c if c != "none" else "not localised" for c in COLS],
+                       rotation=30, ha="right")
     ax.set_yticks(range(len(STAGES)))
     ax.set_yticklabels(STAGES)
     ax.set_xlabel("localised (predicted) stage")
     ax.set_ylabel("true buggy stage")
     ax.set_title(f"Fairness-bug localisation (acc={acc:.2f})")
     for i in range(len(STAGES)):
-        for j in range(len(STAGES)):
+        for j in range(len(COLS)):
             ax.text(j, i, f"{mat[i,j]:.2f}", ha="center", va="center",
                     color="white" if mat[i, j] > 0.5 else "black", fontsize=9)
     plt.colorbar(im)

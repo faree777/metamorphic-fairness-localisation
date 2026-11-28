@@ -287,6 +287,25 @@ def localise_outlier(prof):
     return scores
 
 
+def blamed_stage(scores, stages=STAGES):
+    """The stage the localiser actually blames, or None when it blames nothing.
+
+    `max(scores, key=scores.get)` returns the FIRST key on a tie, so a score
+    vector that is entirely zero -- the localiser saying "I see nothing" --
+    silently blames stages[0]. That inflated stages[0]'s confusion row with
+    hits it never earned, and read as perfect localisation.
+    """
+    top = max(scores.values())
+    if top <= 0:
+        return None            # nothing fired anywhere: this is not a blame
+    # A violation introduced at stage k propagates UNCHANGED to every later
+    # stage, so when several stages tie at the top the earliest of them is the
+    # one that introduced it. max() already did this, as an accident of dict
+    # ordering; it is stated here because it is a real rule, and because it
+    # must NOT be applied to an all-zero vector, which is the case above.
+    return next(s for s in stages if scores[s] == top)
+
+
 def main():
     print("=" * 78)
     print("Fairness-Bug Localisation on REAL DATA (UCI Adult)")
@@ -334,48 +353,49 @@ def main():
 
     TRIALS = 10
     print(f"\n[2/3] Injecting one bug at a time; {TRIALS} paired trials per stage ...")
-    confusion = {g: {p: 0 for p in STAGES} for g in STAGES}
-    conf_bf = {g: {p: 0 for p in STAGES} for g in STAGES}
-    conf_out = {g: {p: 0 for p in STAGES} for g in STAGES}
+    COLS = list(STAGES) + ["none"]
+    confusion = {g: {p: 0 for p in COLS} for g in STAGES}
+    conf_bf = {g: {p: 0 for p in COLS} for g in STAGES}
+    conf_out = {g: {p: 0 for p in COLS} for g in STAGES}
     for guilty in STAGES:
         for k in range(TRIALS):
             sd = 5000 + k
             pf = profile(guilty, sd)
             scores = localise(pf, profile(None, sd))          # paired
-            confusion[guilty][max(scores, key=scores.get)] += 1
+            confusion[guilty][blamed_stage(scores) or "none"] += 1
             sbf = localise_baseline_free(pf)                  # deployable, v2
-            conf_bf[guilty][max(sbf, key=sbf.get)] += 1
+            conf_bf[guilty][blamed_stage(sbf) or "none"] += 1
             so = localise_outlier(pf)                         # deployable, v3
-            conf_out[guilty][max(so, key=so.get)] += 1
+            conf_out[guilty][blamed_stage(so) or "none"] += 1
         print(f"      {guilty:>10}: paired {confusion[guilty][guilty]}/{TRIALS}"
               f"   within-run {conf_bf[guilty][guilty]}/{TRIALS}"
               f"   outlier {conf_out[guilty][guilty]}/{TRIALS}")
 
     print("\n      Confusion matrix (rows = true guilty stage)")
-    print("      {:>10} ".format("") + "".join("{:>11}".format(p) for p in STAGES))
+    print("      {:>10} ".format("") + "".join("{:>11}".format(p) for p in COLS))
     correct = 0
     for g in STAGES:
         print("      {:>10} ".format(g) + "".join(
-            "{:>11d}".format(confusion[g][p]) for p in STAGES))
+            "{:>11d}".format(confusion[g][p]) for p in COLS))
         correct += confusion[g][g]
     acc = correct / (len(STAGES) * TRIALS)
     correct_bf = sum(conf_bf[g][g] for g in STAGES)
     acc_bf = correct_bf / (len(STAGES) * TRIALS)
     print("")
     print("      Baseline-free confusion matrix (NO clean counterpart run)")
-    print("      {:>10} ".format("") + "".join("{:>11}".format(p) for p in STAGES))
+    print("      {:>10} ".format("") + "".join("{:>11}".format(p) for p in COLS))
     for g in STAGES:
         print("      {:>10} ".format(g) + "".join(
-            "{:>11d}".format(conf_bf[g][p]) for p in STAGES))
+            "{:>11d}".format(conf_bf[g][p]) for p in COLS))
     print("")
     correct_out = sum(conf_out[g][g] for g in STAGES)
     acc_out = correct_out / (len(STAGES) * TRIALS)
     print("")
     print("      Outlier-based (deployable, v3) confusion matrix")
-    print("      {:>10} ".format("") + "".join("{:>11}".format(p) for p in STAGES))
+    print("      {:>10} ".format("") + "".join("{:>11}".format(p) for p in COLS))
     for g in STAGES:
         print("      {:>10} ".format(g) + "".join(
-            "{:>11d}".format(conf_out[g][p]) for p in STAGES))
+            "{:>11d}".format(conf_out[g][p]) for p in COLS))
     print("")
     print(f"      Localisation accuracy (paired, needs clean run) : {acc:.3f}")
     print(f"      Localisation accuracy (within-run v2, deployable): {acc_bf:.3f}")
@@ -392,16 +412,19 @@ def main():
                    "localisation_accuracy_outlier": acc_out,
                    "trials_per_stage": TRIALS}, f, indent=2)
 
-    mat = np.array([[confusion[g][p] for p in STAGES] for g in STAGES], float)
+    # the "none" column is the localiser declining to blame anyone
+    mat = np.array([[confusion[g][p] for p in COLS] for g in STAGES], float)
     mat /= mat.sum(1, keepdims=True)
-    fig, ax = plt.subplots(figsize=(5.6, 4.6))
+    fig, ax = plt.subplots(figsize=(6.4, 4.6))
     im = ax.imshow(mat, cmap="Blues", vmin=0, vmax=1)
-    ax.set_xticks(range(len(STAGES))); ax.set_xticklabels(STAGES, rotation=30)
+    ax.set_xticks(range(len(COLS)))
+    ax.set_xticklabels([c if c != "none" else "not localised" for c in COLS],
+                       rotation=30, ha="right")
     ax.set_yticks(range(len(STAGES))); ax.set_yticklabels(STAGES)
     ax.set_xlabel("localised stage"); ax.set_ylabel("true buggy stage")
     ax.set_title(f"UCI Adult: fairness-bug localisation (acc={acc:.2f})")
     for i in range(len(STAGES)):
-        for j in range(len(STAGES)):
+        for j in range(len(COLS)):
             ax.text(j, i, f"{mat[i,j]:.2f}", ha="center", va="center",
                     color="white" if mat[i, j] > 0.5 else "black", fontsize=9)
     plt.colorbar(im); plt.tight_layout()
